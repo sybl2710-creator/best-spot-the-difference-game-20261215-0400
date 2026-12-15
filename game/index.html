@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PASAR SENJA: Spot the Difference</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      background: #121019;
+      color: #f3efe6;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: radial-gradient(circle at center, #231f33 0%, #0d0b12 100%);
+    }
+    /* Top HUD */
+    #hud {
+      width: 100%;
+      max-width: 1280px;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(18, 16, 25, 0.85);
+      border-bottom: 2px solid rgba(212, 163, 89, 0.3);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .hud-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #d4a359;
+      text-transform: uppercase;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .level-indicator {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .level-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #4a4556;
+      border: 1px solid #d4a359;
+      transition: background 0.3s;
+    }
+    .level-dot.active {
+      background: #d4a359;
+      box-shadow: 0 0 8px #d4a359;
+    }
+    .counter-badge {
+      background: rgba(212, 163, 89, 0.15);
+      border: 1px solid #d4a359;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #faedcd;
+    }
+    .stat-item {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #ccd5ae;
+    }
+    .btn-hud {
+      background: #d4a359;
+      color: #121019;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-hud:hover {
+      background: #faedcd;
+      transform: translateY(-1px);
+    }
+    .btn-hud:active {
+      transform: translateY(1px);
+    }
+
+    /* Canvas Area */
+    #canvas-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 1280px;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.7);
+      border-radius: 12px;
+      cursor: crosshair;
+    }
+
+    /* Bottom Bar */
+    #bottom-bar {
+      width: 100%;
+      max-width: 1280px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(18, 16, 25, 0.85);
+      border-top: 1px solid rgba(212, 163, 89, 0.2);
+      font-size: 0.85rem;
+      color: #a39b8b;
+      z-index: 10;
+    }
+    .controls-hint {
+      display: flex;
+      gap: 16px;
+    }
+    .keycap {
+      background: #2a2536;
+      border: 1px solid #4a4556;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: monospace;
+      color: #faedcd;
+    }
+
+    /* Overlays / Modals */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(13, 11, 18, 0.85);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      transition: opacity 0.3s ease;
+    }
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+    .modal-card {
+      background: #1e1926;
+      border: 2px solid #d4a359;
+      border-radius: 16px;
+      padding: 36px 48px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+      max-width: 550px;
+      width: 90%;
+    }
+    .modal-title {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #d4a359;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .modal-subtitle {
+      font-size: 1.1rem;
+      color: #faedcd;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .modal-stats {
+      display: flex;
+      justify-content: space-around;
+      margin: 20px 0;
+      background: rgba(0,0,0,0.3);
+      padding: 16px;
+      border-radius: 8px;
+    }
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      color: #a39b8b;
+    }
+    .stat-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #d4a359;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #d4a359 0%, #b8860b 100%);
+      color: #121019;
+      border: none;
+      padding: 14px 32px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 15px rgba(212, 163, 89, 0.4);
+      transition: all 0.2s;
+      margin-top: 10px;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(212, 163, 89, 0.6);
+    }
+    .level-select-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 20px 0;
+    }
+    .btn-level {
+      background: #2a2536;
+      border: 1px solid #4a4556;
+      color: #faedcd;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-level.unlocked:hover {
+      border-color: #d4a359;
+      background: rgba(212, 163, 89, 0.2);
+    }
+    .btn-level.locked {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .stars-display {
+      font-size: 1.8rem;
+      letter-spacing: 6px;
+      color: #d4a359;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-group">
+        <span class="hud-title">Pasar Senja</span>
+        <div class="level-indicator">
+          <div class="level-dot active" id="dot-1"></div>
+          <div class="level-dot" id="dot-2"></div>
+          <div class="level-dot" id="dot-3"></div>
+        </div>
+        <div class="counter-badge" id="counter-text">0 of 8 found — 8 to go</div>
+      </div>
+      <div class="hud-group">
+        <div class="stat-item">Waktu: <span id="timer-val">00:00</span></div>
+        <div class="stat-item">Skor: <span id="score-val">0</span></div>
+        <div class="stat-item">Kesalahan: <span id="mistake-val">❤️❤️❤️</span></div>
+        <button class="btn-hud" id="btn-hint">Petunjuk (3)</button>
+        <button class="btn-hud" id="btn-pause">Jeda</button>
+        <button class="btn-hud" id="btn-mute">🔊</button>
+      </div>
+    </header>
+
+    <!-- Canvas Area -->
+    <div id="canvas-wrapper">
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+    </div>
+
+    <!-- Bottom Bar -->
+    <footer id="bottom-bar">
+      <div class="controls-hint">
+        <span><span class="keycap">Klik / Ketuk</span> Periksa Perbedaan</span>
+        <span><span class="keycap">WASD / Panah</span> Target Kursor</span>
+        <span><span class="keycap">Spasi</span> Tandai</span>
+        <span><span class="keycap">Tab</span> Ganti Panel</span>
+        <span><span class="keycap">H</span> Petunjuk</span>
+      </div>
+      <div>make.fun Bounty — Pasar Senja 2026</div>
+    </footer>
+
+    <!-- Overlays -->
+    <!-- Start Screen -->
+    <div id="overlay-start" class="overlay">
+      <div class="modal-card">
+        <div class="modal-title">Pasar Senja</div>
+        <div class="modal-subtitle">Temukan 8 perbedaan tersembunyi di setiap pemandangan pasar sore, pelabuhan, dan taman kopi nusantara sebelum waktu habis!</div>
+        <div style="font-size:0.9rem; color:#a39b8b; margin-bottom: 16px;">Pilih Level:</div>
+        <div class="level-select-row">
+          <button class="btn-level unlocked" data-level="1">1</button>
+          <button class="btn-level locked" data-level="2" id="start-lvl-2">2</button>
+          <button class="btn-level locked" data-level="3" id="start-lvl-3">3</button>
+        </div>
+        <button class="btn-primary" id="btn-start-game">Mulai Bermain</button>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Permainan Dijeda</div>
+        <div class="modal-subtitle">Ambil napas sejenak. Ketuk lanjut untuk melanjutkan pencarian perbedaan.</div>
+        <button class="btn-primary" id="btn-resume">Lanjutkan</button>
+        <div style="margin-top: 16px;">
+          <button class="btn-hud" id="btn-restart-lvl" style="padding: 10px 20px;">Ulangi Level</button>
+          <button class="btn-hud" id="btn-quit-title" style="padding: 10px 20px;">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Screen -->
+    <div id="overlay-complete" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title" id="complete-title">Level Selesai!</div>
+        <div class="stars-display" id="complete-stars">⭐⭐⭐</div>
+        <div class="modal-stats">
+          <div class="stat-box">
+            <span class="stat-label">Waktu</span>
+            <span class="stat-value" id="stat-time">00:45</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Kesalahan</span>
+            <span class="stat-value" id="stat-mistakes">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Skor Level</span>
+            <span class="stat-value" id="stat-score">1250</span>
+          </div>
+        </div>
+        <button class="btn-primary" id="btn-next-level">Level Berikutnya</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title" style="color: #e76f51;">Waktu Habis / Gagal</div>
+        <div class="modal-subtitle">Terlalu banyak kesalahan atau waktu habis. Jangan menyerah, coba lagi!</div>
+        <button class="btn-primary" id="btn-retry">Coba Lagi</button>
+      </div>
+    </div>
+
+    <!-- Final Summary Screen -->
+    <div id="overlay-summary" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Tamat! Petualangan Selesai</div>
+        <div class="stars-display">🌟🌟🌟</div>
+        <div class="modal-subtitle">Selamat! Anda telah menyelesaikan seluruh pemandangan Pasar Senja dengan luar biasa.</div>
+        <div class="modal-stats">
+          <div class="stat-box">
+            <span class="stat-label">Total Skor</span>
+            <span class="stat-value" id="summary-total-score">3850</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total Waktu</span>
+            <span class="stat-value" id="summary-total-time">02:15</span>
+          </div>
+        </div>
+        <button class="btn-primary" id="btn-play-again">Main Lagi</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
